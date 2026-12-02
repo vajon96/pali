@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "ModelTest": {
+      "title": "ModelTest",
+      "description": "A generated preliminary model test stored without plaintext answers.",
+      "type": "object",
+      "properties": {
+        "testId": {
+          "type": "string",
+          "description": "Unique shareable test identifier (e.g., AVD-2026-0001)",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Bengali title of the model test",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "questions": {
+          "type": "array",
+          "description": "Sanitized MCQ questions without correctAnswer or explanation"
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Total number of questions in the test"
+        },
+        "duration": {
+          "type": "integer",
+          "description": "Duration in minutes"
+        },
+        "totalMarks": {
+          "type": "number",
+          "description": "Maximum marks for the test"
+        },
+        "negativeMarking": {
+          "type": "number",
+          "description": "Marks deducted per wrong answer (0 by default)"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard", "mixed"],
+          "description": "Selected test difficulty"
+        },
+        "subjects": {
+          "type": "array",
+          "description": "Subjects included in this test"
+        },
+        "encryptedAnswerKey": {
+          "type": "string",
+          "description": "Server-encrypted AES-256-GCM answer key and explanations",
+          "minLength": 20,
+          "maxLength": 120000
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the test appears in recent public tests"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active"],
+          "description": "Availability status of the test"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "Optional creator display label",
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "testId",
+        "title",
+        "questions",
+        "questionCount",
+        "duration",
+        "totalMarks",
+        "negativeMarking",
+        "difficulty",
+        "subjects",
+        "encryptedAnswerKey",
+        "isPublic",
+        "status",
+        "createdAt"
+      ]
+    },
+    "TestAttempt": {
+      "title": "TestAttempt",
+      "description": "A candidate's submitted examination attempt with server-calculated results.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "description": "Unique attempt identifier",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "testId": {
+          "type": "string",
+          "description": "Reference to the parent ModelTest ID",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "testTitle": {
+          "type": "string",
+          "description": "Title of the attempted test",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "candidateName": {
+          "type": "string",
+          "description": "Candidate display name (no PII)",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "answers": {
+          "type": "object",
+          "description": "Map of questionId to selected option index"
+        },
+        "score": {
+          "type": "number",
+          "description": "Net marks achieved"
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Number of correct answers"
+        },
+        "incorrectCount": {
+          "type": "integer",
+          "description": "Number of incorrect answers"
+        },
+        "unansweredCount": {
+          "type": "integer",
+          "description": "Number of unanswered questions"
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total number of questions"
+        },
+        "totalMarks": {
+          "type": "number",
+          "description": "Maximum possible marks"
+        },
+        "negativeMarking": {
+          "type": "number",
+          "description": "Negative marking rate applied"
+        },
+        "percentage": {
+          "type": "number",
+          "description": "Percentage score"
+        },
+        "timeTaken": {
+          "type": "integer",
+          "description": "Time taken in seconds"
+        },
+        "performanceLevel": {
+          "type": "string",
+          "description": "Bengali performance evaluation label",
+          "maxLength": 80
+        },
+        "gradedDetails": {
+          "type": "array",
+          "description": "Detailed per-question review including correct answers and explanations"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted"],
+          "description": "Submission status"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server submission timestamp"
+        }
+      },
+      "required": [
+        "attemptId",
+        "testId",
+        "testTitle",
+        "candidateName",
+        "answers",
+        "score",
+        "correctCount",
+        "incorrectCount",
+        "unansweredCount",
+        "totalQuestions",
+        "totalMarks",
+        "negativeMarking",
+        "percentage",
+        "timeTaken",
+        "performanceLevel",
+        "gradedDetails",
+        "status",
+        "submittedAt"
+      ]
+    },
+    "QuestionBankItem": {
+      "title": "QuestionBankItem",
+      "description": "A verified or AI-validated question bank entry with encrypted answer.",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "description": "Unique question identifier",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "topic": {
+          "type": "string",
+          "description": "Specific syllabus topic",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "question": {
+          "type": "string",
+          "description": "MCQ prompt text",
+          "minLength": 4,
+          "maxLength": 1000
+        },
+        "options": {
+          "type": "array",
+          "description": "Four selectable answer choices"
+        },
+        "encryptedAnswer": {
+          "type": "string",
+          "description": "Server-encrypted correctIndex and explanation",
+          "minLength": 20,
+          "maxLength": 8000
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"],
+          "description": "Question difficulty level"
+        },
+        "source": {
+          "type": "string",
+          "description": "Source attribution (e.g., Curated Bank or Gemini AI Validated)",
+          "maxLength": 120
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether the question and answer have been verified"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": [
+        "questionId",
+        "subject",
+        "topic",
+        "question",
+        "options",
+        "encryptedAnswer",
+        "difficulty",
+        "source",
+        "verified",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/tests/{testId}": {
+      "schema": {
+        "$ref": "#/entities/ModelTest"
+      },
+      "description": "Publicly shareable model tests without plaintext correct answers."
+    },
+    "/attempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/TestAttempt"
+      },
+      "description": "Submitted candidate attempts and graded result cards."
+    },
+    "/questionBank/{questionId}": {
+      "schema": {
+        "$ref": "#/entities/QuestionBankItem"
+      },
+      "description": "Verified question bank items with server-encrypted answers."
+    }
+  }
+}

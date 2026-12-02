@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidTest(data) {
+      return data.keys().hasAll([
+        'testId', 'title', 'questions', 'questionCount', 'duration',
+        'totalMarks', 'negativeMarking', 'difficulty', 'subjects',
+        'encryptedAnswerKey', 'isPublic', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'testId', 'title', 'questions', 'questionCount', 'duration',
+        'totalMarks', 'negativeMarking', 'difficulty', 'subjects',
+        'encryptedAnswerKey', 'isPublic', 'status', 'createdAt', 'createdBy'
+      ])
+      && isValidId(data.testId)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+      && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 100
+      && data.questions[0] is map
+      && !('correctAnswer' in data.questions[0])
+      && !('explanation' in data.questions[0])
+      && data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 100
+      && data.duration is int && data.duration >= 5 && data.duration <= 180
+      && (data.totalMarks is int || data.totalMarks is float) && data.totalMarks >= 1 && data.totalMarks <= 200
+      && (data.negativeMarking is int || data.negativeMarking is float) && data.negativeMarking >= 0 && data.negativeMarking <= 1
+      && data.difficulty in ['easy', 'medium', 'hard', 'mixed']
+      && data.subjects is list && data.subjects.size() >= 1 && data.subjects.size() <= 10
+      && data.subjects[0] is string && data.subjects[0].size() <= 60
+      && data.encryptedAnswerKey is string && data.encryptedAnswerKey.size() >= 20 && data.encryptedAnswerKey.size() <= 120000
+      && data.isPublic is bool
+      && data.status == 'active'
+      && data.createdAt == request.time
+      && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 80));
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll([
+        'attemptId', 'testId', 'testTitle', 'candidateName', 'answers',
+        'score', 'correctCount', 'incorrectCount', 'unansweredCount',
+        'totalQuestions', 'totalMarks', 'negativeMarking', 'percentage',
+        'timeTaken', 'performanceLevel', 'gradedDetails', 'status', 'submittedAt'
+      ])
+      && data.keys().hasOnly([
+        'attemptId', 'testId', 'testTitle', 'candidateName', 'answers',
+        'score', 'correctCount', 'incorrectCount', 'unansweredCount',
+        'totalQuestions', 'totalMarks', 'negativeMarking', 'percentage',
+        'timeTaken', 'performanceLevel', 'gradedDetails', 'status', 'submittedAt'
+      ])
+      && isValidId(data.attemptId)
+      && isValidId(data.testId)
+      && data.testTitle is string && data.testTitle.size() >= 2 && data.testTitle.size() <= 200
+      && data.candidateName is string && data.candidateName.size() >= 1 && data.candidateName.size() <= 100
+      && data.answers is map && data.answers.size() <= 100
+      && (data.score is int || data.score is float) && data.score >= -100 && data.score <= 200
+      && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100
+      && data.incorrectCount is int && data.incorrectCount >= 0 && data.incorrectCount <= 100
+      && data.unansweredCount is int && data.unansweredCount >= 0 && data.unansweredCount <= 100
+      && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100
+      && (data.totalMarks is int || data.totalMarks is float) && data.totalMarks >= 1 && data.totalMarks <= 200
+      && (data.negativeMarking is int || data.negativeMarking is float) && data.negativeMarking >= 0 && data.negativeMarking <= 1
+      && (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100
+      && data.timeTaken is int && data.timeTaken >= 0 && data.timeTaken <= 14400
+      && data.performanceLevel is string && data.performanceLevel.size() >= 1 && data.performanceLevel.size() <= 80
+      && data.gradedDetails is list && data.gradedDetails.size() >= 1 && data.gradedDetails.size() <= 100
+      && data.gradedDetails[0] is map
+      && data.status == 'submitted'
+      && data.submittedAt == request.time;
+    }
+
+    function isValidQuestionBankItem(data) {
+      return data.keys().hasAll([
+        'questionId', 'subject', 'topic', 'question', 'options',
+        'encryptedAnswer', 'difficulty', 'source', 'verified', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'questionId', 'subject', 'topic', 'question', 'options',
+        'encryptedAnswer', 'difficulty', 'source', 'verified', 'createdAt'
+      ])
+      && isValidId(data.questionId)
+      && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 60
+      && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 100
+      && data.question is string && data.question.size() >= 4 && data.question.size() <= 1000
+      && data.options is list && data.options.size() == 4
+      && data.options[0] is string && data.options[0].size() <= 300
+      && data.encryptedAnswer is string && data.encryptedAnswer.size() >= 20 && data.encryptedAnswer.size() <= 8000
+      && data.difficulty in ['easy', 'medium', 'hard']
+      && data.source is string && data.source.size() >= 2 && data.source.size() <= 120
+      && data.verified == true
+      && data.createdAt == request.time;
+    }
+
+    match /tests/{testId} {
+      allow get: if isValidId(testId);
+      allow list: if resource.data.isPublic == true && resource.data.status == 'active';
+      allow create: if isValidId(testId) && isValidTest(incoming()) && incoming().testId == testId;
+      allow update, delete: if false;
+    }
+
+    match /attempts/{attemptId} {
+      allow get: if isValidId(attemptId);
+      allow list: if resource.data.status == 'submitted' && resource.data.testId is string && resource.data.testId.size() > 0;
+      allow create: if isValidId(attemptId)
+        && isValidAttempt(incoming())
+        && incoming().attemptId == attemptId
+        && exists(/databases/$(database)/documents/tests/$(incoming().testId));
+      allow update, delete: if false;
+    }
+
+    match /questionBank/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if resource.data.verified == true;
+      allow create: if isValidId(questionId) && isValidQuestionBankItem(incoming()) && incoming().questionId == questionId;
+      allow update, delete: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
