@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
+import { db } from '../firebase';
 import type { TestAttemptResult } from '../types';
 import {
   buildShareUrl,
@@ -51,13 +53,32 @@ export const ResultView: React.FC<ResultViewProps> = ({
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`);
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'ফলাফলটি খুঁজে পাওয়া যায়নি।');
+        let loaded: TestAttemptResult | null = null;
+
+        try {
+          const res = await fetch(`/api/attempts/${encodeURIComponent(attemptId)}`);
+          if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+            loaded = (await res.json()) as TestAttemptResult;
+          } else if (res.status === 404) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || 'ফলাফলটি খুঁজে পাওয়া যায়নি।');
+          }
+        } catch (apiErr) {
+          if (apiErr instanceof Error && apiErr.message.includes('পাওয়া যায়নি')) {
+            throw apiErr;
+          }
         }
-        if (active) {
-          setResult(data as TestAttemptResult);
+
+        if (!loaded) {
+          const snap = await getDoc(doc(db, 'attempts', attemptId));
+          if (!snap.exists()) {
+            throw new Error('ফলাফলটি খুঁজে পাওয়া যায়নি।');
+          }
+          loaded = snap.data() as TestAttemptResult;
+        }
+
+        if (active && loaded) {
+          setResult(loaded);
         }
       } catch (err) {
         if (active) {

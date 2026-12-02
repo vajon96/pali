@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
 import {
   ArrowRight,
   BookOpen,
@@ -8,10 +9,12 @@ import {
   FileCheck2,
   ListChecks,
   PlusCircle,
+  RefreshCw,
   ShieldAlert,
   Users,
 } from 'lucide-react';
-import type { LocalHistoryItem, ModelTestSummary, QuestionBankStats } from '../types';
+import { db } from '../firebase';
+import type { LocalHistoryItem, ModelTestSummary, QuestionBankStats, SubjectId } from '../types';
 import {
   buildShareUrl,
   copyToClipboard,
@@ -42,31 +45,77 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [localHistory, setLocalHistory] = useState<LocalHistoryItem[]>([]);
 
+  const loadRecent = useCallback(async () => {
+    setRecentLoading(true);
+    setRecentError(null);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await fetch('/api/tests/recent');
+        if (res.ok) {
+          const contentType = res.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            const data = await res.json();
+            if (Array.isArray(data.tests)) {
+              setRecentTests(data.tests);
+              setRecentLoading(false);
+              return;
+            }
+          }
+        }
+      } catch {
+        // Retry or fall back to Firestore SDK
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 600));
+      }
+    }
+
+    try {
+      const q = query(
+        collection(db, 'tests'),
+        where('isPublic', '==', true),
+        where('status', '==', 'active'),
+        limit(20)
+      );
+      const snap = await getDocs(q);
+      const items: ModelTestSummary[] = snap.docs.map((docSnap) => {
+        const d = docSnap.data();
+        const ts =
+          d.createdAt && typeof d.createdAt.toDate === 'function'
+            ? (d.createdAt.toDate() as Date).toISOString()
+            : typeof d.createdAt === 'string'
+            ? d.createdAt
+            : null;
+        return {
+          testId: String(d.testId ?? docSnap.id),
+          title: String(d.title ?? ''),
+          questionCount: Number(d.questionCount ?? 0),
+          duration: Number(d.duration ?? 60),
+          totalMarks: Number(d.totalMarks ?? 0),
+          difficulty: (d.difficulty ?? 'mixed') as ModelTestSummary['difficulty'],
+          subjects: Array.isArray(d.subjects) ? (d.subjects as SubjectId[]) : [],
+          createdAt: ts,
+          createdBy: typeof d.createdBy === 'string' ? d.createdBy : undefined,
+        };
+      });
+      items.sort((a, b) => {
+        const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
+        const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
+        return tb - ta;
+      });
+      setRecentTests(items.slice(0, 12));
+    } catch {
+      setRecentError('সাম্প্রতিক টেস্ট লোড করা যায়নি');
+    } finally {
+      setRecentLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     setLocalHistory(getLocalHistory());
-    let active = true;
-    const loadRecent = async () => {
-      try {
-        setRecentLoading(true);
-        const res = await fetch('/api/tests/recent');
-        if (!res.ok) throw new Error('সাম্প্রতিক টেস্ট লোড করা যায়নি');
-        const data = await res.json();
-        if (active && Array.isArray(data.tests)) {
-          setRecentTests(data.tests);
-        }
-      } catch (err) {
-        if (active) {
-          setRecentError(err instanceof Error ? err.message : 'সাম্প্রতিক টেস্ট লোড করা যায়নি');
-        }
-      } finally {
-        if (active) setRecentLoading(false);
-      }
-    };
     void loadRecent();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [loadRecent]);
 
   const handleCopyTestLink = async (testId: string) => {
     const url = buildShareUrl(`/test/${testId}`);
@@ -346,8 +395,16 @@ export const HomePage: React.FC<HomePageProps> = ({
             ))}
           </div>
         ) : recentError ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600">
-            {recentError}
+          <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm text-slate-600">
+            <span>{recentError}</span>
+            <button
+              type="button"
+              onClick={() => void loadRecent()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-lg border border-slate-300 bg-white text-[#102C54] font-medium hover:bg-slate-50 cursor-pointer self-start sm:self-auto"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>পুনরায় চেষ্টা করুন</span>
+            </button>
           </div>
         ) : recentTests.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-3">

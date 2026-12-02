@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,6 +11,7 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { db } from '../firebase';
 import type { ModelTestDetail, TestAttemptResult } from '../types';
 import {
   buildShareUrl,
@@ -59,14 +61,46 @@ export const ExamInterface: React.FC<ExamInterfaceProps> = ({
       try {
         setLoading(true);
         setLoadError(null);
-        const res = await fetch(`/api/tests/${encodeURIComponent(testId)}`);
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'মডেল টেস্টটি লোড করা যায়নি।');
+        let loaded: ModelTestDetail | null = null;
+
+        try {
+          const res = await fetch(`/api/tests/${encodeURIComponent(testId)}`);
+          if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+            loaded = (await res.json()) as ModelTestDetail;
+          } else if (res.status === 404) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || 'মডেল টেস্টটি পাওয়া যায়নি।');
+          }
+        } catch (apiErr) {
+          if (apiErr instanceof Error && apiErr.message.includes('পাওয়া যায়নি')) {
+            throw apiErr;
+          }
         }
-        if (active) {
-          setTest(data as ModelTestDetail);
-          setSecondsLeft(Number(data.duration ?? 60) * 60);
+
+        if (!loaded) {
+          const snap = await getDoc(doc(db, 'tests', testId));
+          if (!snap.exists()) {
+            throw new Error('এই লিংকের মডেল টেস্টটি খুঁজে পাওয়া যায়নি।');
+          }
+          const d = snap.data();
+          loaded = {
+            testId: String(d.testId ?? snap.id),
+            title: String(d.title ?? ''),
+            questions: Array.isArray(d.questions) ? d.questions : [],
+            questionCount: Number(d.questionCount ?? 0),
+            duration: Number(d.duration ?? 60),
+            totalMarks: Number(d.totalMarks ?? 0),
+            negativeMarking: Number(d.negativeMarking ?? 0),
+            difficulty: d.difficulty ?? 'mixed',
+            subjects: Array.isArray(d.subjects) ? d.subjects : [],
+            status: String(d.status ?? 'active'),
+            createdAt: null,
+          };
+        }
+
+        if (active && loaded) {
+          setTest(loaded);
+          setSecondsLeft(Number(loaded.duration ?? 60) * 60);
           setAnswers({});
           setCurrentIndex(0);
           setStage('enter-name');
